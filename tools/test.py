@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Checks the Outdoors card: generated files are current, every expression
+parses (2000 character limit), and the drawing's text fits the card for
+several card shapes and states.
+
+    python tools/test.py
+"""
+import datetime
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import expr_port as ep  # noqa: E402
+
+failures = []
+
+
+def check(ok, what):
+    print(("ok    " if ok else "FAIL  ") + what)
+    if not ok:
+        failures.append(what)
+
+
+# 1. Generated files are current.
+with tempfile.TemporaryDirectory() as temp:
+    subprocess.run([sys.executable, str(ROOT / "tools/generate.py"), temp], check=True, capture_output=True)
+    for name in ("kiosk-satellite-plugin.json", "assets/cards/outdoors.json"):
+        check((Path(temp) / name).read_bytes() == (ROOT / name).read_bytes(), f"{name} matches generate.py")
+
+tpl = json.loads((ROOT / "assets/cards/outdoors.json").read_text(encoding="utf-8"))
+man = json.loads((ROOT / "kiosk-satellite-plugin.json").read_text(encoding="utf-8"))
+defaults = {s["key"]: s.get("default") for s in man["dashboard"]["cards"][0]["settings"]}
+
+# 2. Every expression parses.
+longest = 0
+
+
+def walk(x):
+    global longest
+    if isinstance(x, dict):
+        for v in x.values():
+            walk(v)
+    elif isinstance(x, list):
+        for v in x:
+            walk(v)
+    elif isinstance(x, str) and x.startswith("="):
+        ep.Parser(x[1:]).parse()
+        longest = max(longest, len(x) - 1)
+
+
+walk(tpl)
+check(True, f"every expression parses (longest {longest} of 2000 chars)")
+
+
+# 3. Evaluate with mock Home Assistant states.
+class HAScope(ep.Scope):
+    def __init__(self, now, config, states, forecast, w, h):
+        super().__init__(now, config, False)
+        self.states, self.fc, self.box = states, forecast, {"w": w, "h": h}
+
+    def name(self, n):
+        if n == "forecast":
+            return self.fc
+        if n == "box":
+            return self.box
+        if n == "entity":
+            return {"state": self.states.get(self.config.get("entity"))}
+        return super().name(n)
+
+    def call(self, fn, a):
+        if fn == "state":
+            return self.states.get(a[0])
+        if fn == "num":
+            return ep.to_num(a[0]) if a and a[0] is not None else None
+        if fn == "round":
+            x = ep.to_num(a[0])
+            return None if x is None else int(x + 0.5) if x >= 0 else -int(-x + 0.5)
+        if fn == "upper":
+            return ep.to_text(a[0]).upper()
+        if fn == "max":
+            xs = [ep.to_num(v) for v in a if ep.to_num(v) is not None]
+            return max(xs) if xs else None
+        return super().call(fn, a)
+
+
+def draw(ops, s, out):
+    for op in ops:
+        if "visible" in op and not ep.truthy(ep.evaluate(op["visible"], s)):
+            continue
+        if op["type"] == "repeat":
+            for i, item in enumerate(ep.evaluate(op["items"], s) or []):
+                draw(op["ops"], ep.Locals(s, {op.get("as", "item"): item, "index": i}), out)
+        else:
+            out.append({k: ep.evaluate(v, s) for k, v in op.items()})
+
+
+BASE = {
+    "sensor.elder_hvac_man_sensors_temperature": "67.46",
+    "sensor.elder_hvac_man_sensors_wind_speed": "4.47",
+    "sensor.elder_hvac_man_sensors_wind_cardinal": "sw",
+    "weather.forecast_elder_hvac_man": "sunny",
+    "alarm_control_panel.panel": "disarmed",
+}
+FC = [{"temperature": 72.0, "templow": 48.0, "precipitation_probability": 10, "condition": "sunny"}]
+NOW = datetime.datetime(2026, 12, 16, 13, 9)
+
+
+def render(w, h, states=None, fc=FC, **cfg):
+    s = HAScope(NOW, {**defaults, **cfg}, {**BASE, **(states or {})}, fc, w, h)
+    bg, fg = ep.evaluate(tpl["fill"], s), None
+    drawing = tpl["child"]["children"][0]
+    if not ep.truthy(ep.evaluate(drawing["visible"], s)):
+        return bg, []
+    out = []
+    draw(drawing["ops"], s, out)
+    return bg, out
+
+
+def fits(w, h, ops):
+    ok = True
+    for t in ops:
+        if t["type"] != "text":
+            continue
+        big = t.get("align") == "center"   # the temperature: digits, minus and degree only
+        # Roboto: digits are 0.575 wide and reach -0.37..+0.35 of the size around
+        # the line's middle; body text with descenders reaches about +-0.5.
+        adv = {"°": 0.42, "-": 0.35}
+        width = (sum(adv.get(c, 0.575) for c in t["text"]) if big else len(t["text"]) * 0.55) * t["size"]
+        left = t["x"] - (width / 2 if big else 0)
+        reach = 0.37 if big else 0.5
+        top, bottom = t["y"] - reach * t["size"], t["y"] + reach * t["size"]
+        ok &= left >= -1 and left + width <= w + 1 and top >= -1 and bottom <= h + 1
+    return ok
+
+
+for w, h, cfg, st in [
+    (700, 230, {}, {}), (700, 150, {}, {}), (340, 230, {}, {}), (1000, 300, {"show_time": False}, {}),
+    (700, 230, {"split": 40}, {}), (700, 230, {}, {"sensor.elder_hvac_man_sensors_temperature": "-4.2"}),
+    (700, 230, {}, {"sensor.elder_hvac_man_sensors_temperature": "104.9"}),
+]:
+    bg, ops = render(w, h, st, **cfg)
+    texts = [o["text"] for o in ops if o["type"] == "text"]
+    print(f"      {w}x{h} {cfg or ''}{st and ' temp ' + list(st.values())[0] or ''}: "
+          f"bg {bg} | " + " | ".join(f"{o['text']}@{o['size']:.0f}" for o in ops if o["type"] == "text"))
+    check(fits(w, h, ops), f"text fits {w}x{h} {cfg or ''}")
+
+bg, ops = render(700, 230)
+texts = [o["text"] for o in ops if o["type"] == "text"]
+check(texts == ["67°", "1:09 pm", "H 72°  L 48°", "10% rain", "4 mph SW"], f"default text {texts}")
+check(bg == "#2e8b57", "disarmed is sea green")
+check(render(700, 230, {"alarm_control_panel.panel": "armed_away"})[0] == "#ff0000", "armed_away is red")
+check(render(700, 230, {"alarm_control_panel.panel": "arming"})[0] == "#ff0000", "arming is red (not disarmed)")
+check(render(700, 230, {"alarm_control_panel.panel": "unavailable"})[0] == "#1e1e1e", "unavailable alarm is the skin card")
+check(render(700, 230, {"alarm_control_panel.panel": "armed_home"}, armed_color="#8b0000")[0] == "#8b0000", "armed color setting")
+missing = [o["text"] for o in render(700, 230, {"sensor.elder_hvac_man_sensors_temperature": "unavailable",
+                                                 "sensor.elder_hvac_man_sensors_wind_speed": None}, fc=[])[1]
+           if o["type"] == "text"]
+check(missing == ["--", "1:09 pm", "--", "--", "--"], f"unavailable sensors show -- {missing}")
+icons = [o["icon"] for o in ops if o["type"] == "icon"]
+check(icons[1] == "mdi:weather-sunny", f"condition icon {icons}")
+
+if failures:
+    raise SystemExit(f"{len(failures)} check(s) failed")
+print("All checks passed")

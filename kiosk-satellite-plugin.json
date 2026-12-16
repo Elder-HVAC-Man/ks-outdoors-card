@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 1,
+  "id": "ks-outdoors-card",
+  "name": "Outdoors Card",
+  "version": "0.1.1",
+  "minAndroidSdk": 24,
+  "minAppVersion": "2026.12.3",
+  "description": "A big outdoor temperature readable across the room, with the time, today's high and low, rain chance and wind. The background follows the alarm. No code.",
+  "author": "Elder-HVAC-Man",
+  "license": "MIT",
+  "icon": "icon.png",
+  "capabilities": [
+    "dashboard.card"
+  ],
+  "settings": [],
+  "dashboard": {
+    "cards": [
+      {
+        "key": "outdoors",
+        "name": "Outdoors",
+        "description": "Big outdoor temperature with time, high/low, rain and wind; background follows the alarm.",
+        "icon": "mdi:thermometer",
+        "group": "information",
+        "template": "cards/outdoors.json",
+        "size": {
+          "columns": 12,
+          "rows": 3
+        },
+        "settings": [
+          {
+            "key": "temperature",
+            "type": "entity",
+            "name": "Temperature",
+            "domains": [
+              "sensor"
+            ],
+            "default": "sensor.elder_hvac_man_sensors_temperature"
+          },
+          {
+            "key": "entity",
+            "type": "entity",
+            "name": "Weather (forecast)",
+            "domains": [
+              "weather"
+            ],
+            "default": "weather.forecast_elder_hvac_man"
+          },
+          {
+            "key": "wind",
+            "type": "entity",
+            "name": "Wind speed",
+            "domains": [
+              "sensor"
+            ],
+            "default": "sensor.elder_hvac_man_sensors_wind_speed"
+          },
+          {
+            "key": "wind_direction",
+            "type": "entity",
+            "name": "Wind direction",
+            "domains": [
+              "sensor"
+            ],
+            "default": "sensor.elder_hvac_man_sensors_wind_cardinal"
+          },
+          {
+            "key": "alarm",
+            "type": "entity",
+            "name": "Alarm (sets the background)",
+            "domains": [
+              "alarm_control_panel"
+            ],
+            "default": "alarm_control_panel.panel"
+          },
+          {
+            "key": "disarmed_color",
+            "type": "color",
+            "name": "Disarmed color",
+            "default": "#2e8b57"
+          },
+          {
+            "key": "armed_color",
+            "type": "color",
+            "name": "Armed color",
+            "default": "#ff0000"
+          },
+          {
+            "key": "show_time",
+            "type": "switch",
+            "name": "Show the time",
+            "default": true
+          },
+          {
+            "key": "split",
+            "type": "number",
+            "name": "Temperature width (%)",
+            "min": 30,
+            "max": 70,
+            "step": 5,
+            "default": 50
+          }
+        ]
+      }
+    ]
+  }
+}
