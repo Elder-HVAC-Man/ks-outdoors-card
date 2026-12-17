@@ -7,6 +7,7 @@ several card shapes and states.
 """
 import datetime
 import json
+import math
 import subprocess
 import sys
 import tempfile
@@ -79,6 +80,12 @@ class HAScope(ep.Scope):
         if fn == "round":
             x = ep.to_num(a[0])
             return None if x is None else int(x + 0.5) if x >= 0 else -int(-x + 0.5)
+        if fn == "floor":
+            x = ep.to_num(a[0])
+            return None if x is None else math.floor(x)
+        if fn == "abs":
+            x = ep.to_num(a[0])
+            return None if x is None else abs(x)
         if fn == "upper":
             return ep.to_text(a[0]).upper()
         if fn == "max":
@@ -125,14 +132,16 @@ def fits(w, h, ops):
     for t in ops:
         if t["type"] != "text":
             continue
-        big = t.get("align") == "center"   # the temperature: digits, minus and degree only
+        big = "align" in t   # the temperature: digits, minus and tenths only
         # Roboto: digits are 0.575 wide and reach -0.37..+0.35 of the size around
         # the line's middle; body text with descenders reaches about +-0.5.
-        adv = {"°": 0.42, "-": 0.35}
+        adv = {"-": 0.37, ".": 0.285}
         width = (sum(adv.get(c, 0.575) for c in t["text"]) if big else len(t["text"]) * 0.55) * t["size"]
-        left = t["x"] - (width / 2 if big else 0)
+        left = t["x"] - (width if t.get("align") == "end" else 0)
         reach = 0.37 if big else 0.5
         top, bottom = t["y"] - reach * t["size"], t["y"] + reach * t["size"]
+        if t.get("align") == "start":   # the tenths stay off the right-hand lines
+            ok &= left + width <= min(o["cx"] - o["size"] / 2 for o in ops if o["type"] == "icon")
         ok &= left >= -1 and left + width <= w + 1 and top >= -1 and bottom <= h + 1
     return ok
 
@@ -150,7 +159,7 @@ for w, h, cfg, st in [
 
 bg, ops = render(700, 230)
 texts = [o["text"] for o in ops if o["type"] == "text"]
-check(texts == ["67°", "1:09 pm", "H 72°  L 48°", "10% rain", "4 mph SW"], f"default text {texts}")
+check(texts == ["67", ".5", "1:09 pm", "H 72°  L 48°", "10% rain", "4 mph SW"], f"default text {texts}")
 check(bg == "#2e8b57", "disarmed is sea green")
 check(render(700, 230, {"alarm_control_panel.panel": "armed_away"})[0] == "#ff0000", "armed_away is red")
 check(render(700, 230, {"alarm_control_panel.panel": "arming"})[0] == "#ff0000", "arming is red (not disarmed)")
@@ -159,7 +168,12 @@ check(render(700, 230, {"alarm_control_panel.panel": "armed_home"}, armed_color=
 missing = [o["text"] for o in render(700, 230, {"sensor.elder_hvac_man_sensors_temperature": "unavailable",
                                                  "sensor.elder_hvac_man_sensors_wind_speed": None}, fc=[])[1]
            if o["type"] == "text"]
-check(missing == ["--", "1:09 pm", "--", "--", "--"], f"unavailable sensors show -- {missing}")
+check(missing == ["--", "", "1:09 pm", "--", "--", "--"], f"unavailable sensors show -- {missing}")
+for raw, want in [("67.96", "68.0"), ("55.22", "55.2"), ("70", "70.0"), ("9.95", "10.0"),
+                  ("-0.4", "-0.4"), ("-4.26", "-4.3"), ("0", "0.0"), ("104.9", "104.9")]:
+    got = "".join(o["text"] for o in render(700, 230, {"sensor.elder_hvac_man_sensors_temperature": raw})[1]
+                  if o["type"] == "text" and "align" in o)
+    check(got == want, f"{raw} shows {got}")
 icons = [o["icon"] for o in ops if o["type"] == "icon"]
 check(icons[1] == "mdi:weather-sunny", f"condition icon {icons}")
 

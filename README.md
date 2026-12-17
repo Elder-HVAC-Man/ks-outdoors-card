@@ -1,7 +1,7 @@
 # Outdoors Card
 
 A Kiosk Satellite native-dashboard card, built for our wall tablets: a big outdoor
-temperature you can read across the room, with the time, today's high and low, the
+temperature you can read across the room, to the tenth, with the time, today's high and low, the
 rain chance and the wind beside it. The card's background is the alarm's color:
 sea green while disarmed, red for any other state, and the skin's normal card
 color if the alarm is unavailable. No code: a card template Kiosk Satellite draws itself.

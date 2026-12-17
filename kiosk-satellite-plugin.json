@@ -3,7 +3,7 @@
   "apiVersion": 1,
   "id": "ks-outdoors-card",
   "name": "Outdoors Card",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "minAndroidSdk": 24,
   "minAppVersion": "2026.12.3",
   "description": "A big outdoor temperature readable across the room, with the time, today's high and low, rain chance and wind. The background follows the alarm. No code.",

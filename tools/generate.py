@@ -20,11 +20,15 @@ import pathlib
 import sys
 
 OUT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".")
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 
 # ── Values read from Home Assistant ───────────────────────────────────
 TEMP_N = "num(state(config.temperature))"
-TEMP_TXT = f"({TEMP_N} == null ? '--' : str(round({TEMP_N})) + '°')"
+# Rounded once, in tenths, so 67.96 carries to 68.0 and -0.4 keeps its sign.
+TEMP_10 = f"round({TEMP_N} * 10)"
+TEMP_WHOLE = (f"({TEMP_N} == null ? '--' : ({TEMP_10} < 0 ? '-' : '') + "
+              f"str(floor(abs({TEMP_10}) / 10)))")
+TEMP_TENTH = f"({TEMP_N} == null ? '' : '.' + str(abs({TEMP_10}) % 10))"
 
 ALARM = "state(config.alarm)"
 ALARM_OK = f"({ALARM} != null && {ALARM} != 'unavailable' && {ALARM} != 'unknown')"
@@ -64,22 +68,28 @@ LINES = (f"(config.show_time ? [{LINE_TIME}, {LINE_HILO}, {LINE_RAIN}, {LINE_WIN
          f": [{LINE_HILO}, {LINE_RAIN}, {LINE_WIND}])")
 
 # ── Layout, in the drawing's own pixels ───────────────────────────────
-# Roboto semibold: digits 0.575 of the font size, the degree sign about 0.42.
+# Roboto semibold: digits 0.575 of the font size.
 # Body text averages about 0.55 per character. Each right-hand line is
 # 1.45 font sizes tall, with an icon 1.15 wide and a 0.45 gap before the text.
-#   k = [temperature text, lines, weather condition]
-#   m = [pad, left width, temperature size, line size]
+# The tenths are small, on the big digits' baseline, with no degree sign: ".5" is
+# 0.855 of its own size wide, so at 0.46 it takes 0.4 of the big size. A text's
+# middle is 0.3415 of its size above its baseline.
+#   k = [whole degrees, lines, weather condition, tenths]
+#   m = [pad, left width, temperature size, line size, left edge of the lines]
 PAD = "(box.h * 0.07)"
+GAP = "(box.w * 0.05)"  # extra space between the temperature and the lines
 LEFT_W = f"(box.w * clamp(num(config.split ?? 50), 30, 70) / 100)"
-T_W = "((len(k[0]) - 1) * 0.575 + 0.42)"
+TENTH_W, TENTH, MID = 0.4, 0.46, 0.3415
+T_W = f"(len(k[0]) * 0.575 + {TENTH_W})"
 MAXC = ("max(len(k[1][0][1]), len(k[1][1][1]), len(k[1][2][1]), "
         "len(k[1][3] != null ? k[1][3][1] : ''))")
 T_SIZE = f"clamp(min((box.h - 2 * {PAD}) / 0.78, ({LEFT_W} - 2 * {PAD}) / {T_W}), 10, 600)"
 L_SIZE = (f"clamp(min((box.h - 2 * {PAD}) / (len(k[1]) * 1.45), "
-          f"(box.w - {LEFT_W} - {PAD}) / (1.6 + {MAXC} * 0.55)), 8, 90)")
+          f"(box.w - {LEFT_W} - {GAP} - {PAD}) / (1.6 + {MAXC} * 0.55)), 8, 90)")
 
-P, LW, TS, LS = "m[0]", "m[1]", "m[2]", "m[3]"
+P, LW, TS, LS, RX = "m[0]", "m[1]", "m[2]", "m[3]", "m[4]"
 LH = f"({LS} * 1.45)"
+TX = f"({LW} / 2 + ({T_W} / 2 - {TENTH_W}) * {TS})"  # where the big digits end and the tenths start
 Y0 = f"((box.h - len(k[1]) * {LH}) / 2)"
 
 drawing = {
@@ -88,21 +98,24 @@ drawing = {
     "visible": "=!config.show_time || now.minute >= 0",
     "ops": [{
         "type": "repeat", "as": "k",
-        "items": f"=[[{TEMP_TXT}, {LINES}, entity.state]]",
+        "items": f"=[[{TEMP_WHOLE}, {LINES}, entity.state, {TEMP_TENTH}]]",
         "ops": [{
             "type": "repeat", "as": "m",
-            "items": f"=[[{PAD}, {LEFT_W}, {T_SIZE}, {L_SIZE}]]",
+            "items": f"=[[{PAD}, {LEFT_W}, {T_SIZE}, {L_SIZE}, {LEFT_W} + {GAP}]]",
             "ops": [
                 {"type": "text", "text": "=k[0]", "weight": "semibold", "fill": FG,
-                 "size": f"={TS}", "align": "center", "baseline": "middle",
-                 "x": f"={LW} / 2", "y": "=box.h / 2"},
+                 "size": f"={TS}", "align": "end", "baseline": "middle",
+                 "x": f"={TX}", "y": "=box.h / 2"},
+                {"type": "text", "text": "=k[3]", "weight": "semibold", "fill": FG,
+                 "size": f"={TS} * {TENTH}", "align": "start", "baseline": "middle",
+                 "x": f"={TX}", "y": f"=box.h / 2 + {TS} * {round(MID * (1 - TENTH), 4)}"},
                 {"type": "repeat", "as": "ln", "items": "=k[1]", "ops": [
                     {"type": "icon", "icon": f"=ln[0] == 'cond' ? {COND_ICON} : ln[0]", "fill": FG, "size": f"={LS} * 1.15",
-                     "cx": f"={LW} + {LS} * 0.6",
+                     "cx": f"={RX} + {LS} * 0.6",
                      "cy": f"={Y0} + (index + 0.5) * {LH}"},
                     {"type": "text", "text": "=ln[1]", "fill": FG, "size": f"={LS}",
                      "weight": "=index == 0 && config.show_time ? 'semibold' : 'medium'",
-                     "baseline": "middle", "x": f"={LW} + {LS} * 1.6",
+                     "baseline": "middle", "x": f"={RX} + {LS} * 1.6",
                      "y": f"={Y0} + (index + 0.5) * {LH}"},
                 ]},
             ],
