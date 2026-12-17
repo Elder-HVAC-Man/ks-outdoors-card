@@ -20,7 +20,7 @@ import pathlib
 import sys
 
 OUT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".")
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 # ── Values read from Home Assistant ───────────────────────────────────
 TEMP_N = "num(state(config.temperature))"
@@ -37,8 +37,9 @@ BG = (f"={ALARM_OK} ? ({ALARM} == 'disarmed' ? (config.disarmed_color ?? '#2e8b5
 FG = f"={ALARM_OK} ? '#ffffff' : skin.text"
 
 F0 = "forecast[0]"
-HILO = (f"({F0}.temperature == null ? '--' : 'H ' + round({F0}.temperature) + '°' + "
-        f"({F0}.templow != null ? '  L ' + round({F0}.templow) + '°' : ''))")
+HILO = (f"({F0}.temperature == null ? '--' : "
+        f"({F0}.templow != null ? 'L ' + round({F0}.templow) + '°  ' : '') + "
+        f"'H ' + round({F0}.temperature) + '°')")
 RAIN = (f"({F0}.precipitation_probability == null ? '--' : "
         f"round({F0}.precipitation_probability) + '% rain')")
 WIND_N = "num(state(config.wind))"
@@ -60,10 +61,11 @@ COND_ICON = "'mdi:thermometer'"
 for cond, icon in reversed(ICONS):
     COND_ICON = f"({COND} == '{cond}' ? '{icon}' : {COND_ICON})"
 
-LINE_TIME = f"['mdi:clock-outline', {TIME}]"
-LINE_HILO = f"['cond', {HILO}]"  # icon looked up in the icon op
-LINE_RAIN = f"['mdi:umbrella-outline', {RAIN}]"
-LINE_WIND = f"['mdi:weather-windy', {WIND}]"
+# [icon, text, average character width in font sizes (Roboto), for centering]
+LINE_TIME = f"['mdi:clock-outline', {TIME}, 0.53]"
+LINE_HILO = f"['cond', {HILO}, 0.44]"  # icon looked up in the icon op
+LINE_RAIN = f"['mdi:umbrella-outline', {RAIN}, 0.49]"
+LINE_WIND = f"['mdi:weather-windy', {WIND}, 0.57]"
 LINES = (f"(config.show_time ? [{LINE_TIME}, {LINE_HILO}, {LINE_RAIN}, {LINE_WIND}] "
          f": [{LINE_HILO}, {LINE_RAIN}, {LINE_WIND}])")
 
@@ -75,9 +77,13 @@ LINES = (f"(config.show_time ? [{LINE_TIME}, {LINE_HILO}, {LINE_RAIN}, {LINE_WIN
 # 0.855 of its own size wide, so at 0.46 it takes 0.4 of the big size. A text's
 # middle is 0.3415 of its size above its baseline.
 #   k = [whole degrees, lines, weather condition, tenths]
-#   m = [pad, left width, temperature size, line size, left edge of the lines]
+#   m = [pad, left width, temperature size, line size]
+#   c = [where the big digits end and the tenths start, left edge of the lines]
+# Sizes come from the left/right split. The width left over (FREE) is then shared
+# 30% left, 40% between the temperature and the lines, 30% right, so the group is
+# centered in the card.
 PAD = "(box.h * 0.07)"
-GAP = "(box.w * 0.05)"  # extra space between the temperature and the lines
+GAP = "(box.w * 0.05)"  # kept free when sizing the lines
 LEFT_W = f"(box.w * clamp(num(config.split ?? 50), 30, 70) / 100)"
 TENTH_W, TENTH, MID = 0.4, 0.46, 0.3415
 T_W = f"(len(k[0]) * 0.575 + {TENTH_W})"
@@ -87,9 +93,14 @@ T_SIZE = f"clamp(min((box.h - 2 * {PAD}) / 0.78, ({LEFT_W} - 2 * {PAD}) / {T_W})
 L_SIZE = (f"clamp(min((box.h - 2 * {PAD}) / (len(k[1]) * 1.45), "
           f"(box.w - {LEFT_W} - {GAP} - {PAD}) / (1.6 + {MAXC} * 0.55)), 8, 90)")
 
-P, LW, TS, LS, RX = "m[0]", "m[1]", "m[2]", "m[3]", "m[4]"
+P, LW, TS, LS = "m[0]", "m[1]", "m[2]", "m[3]"
+TX, RX = "c[0]", "c[1]"
 LH = f"({LS} * 1.45)"
-TX = f"({LW} / 2 + ({T_W} / 2 - {TENTH_W}) * {TS})"  # where the big digits end and the tenths start
+TEXT_W = ("max(" + ", ".join(f"len(k[1][{i}][1]) * k[1][{i}][2]" for i in range(3)) +
+          ", k[1][3] != null ? len(k[1][3][1]) * k[1][3][2] : 0)")
+FREE = f"(box.w - {T_W} * {TS} - (1.6 + {TEXT_W}) * {LS})"
+TX0 = f"{FREE} * 0.3 + ({T_W} - {TENTH_W}) * {TS}"
+RX0 = f"{FREE} * 0.7 + {T_W} * {TS}"
 Y0 = f"((box.h - len(k[1]) * {LH}) / 2)"
 
 drawing = {
@@ -101,8 +112,11 @@ drawing = {
         "items": f"=[[{TEMP_WHOLE}, {LINES}, entity.state, {TEMP_TENTH}]]",
         "ops": [{
             "type": "repeat", "as": "m",
-            "items": f"=[[{PAD}, {LEFT_W}, {T_SIZE}, {L_SIZE}, {LEFT_W} + {GAP}]]",
-            "ops": [
+            "items": f"=[[{PAD}, {LEFT_W}, {T_SIZE}, {L_SIZE}]]",
+            "ops": [{
+              "type": "repeat", "as": "c",
+              "items": f"=[[{TX0}, {RX0}]]",
+              "ops": [
                 {"type": "text", "text": "=k[0]", "weight": "semibold", "fill": FG,
                  "size": f"={TS}", "align": "end", "baseline": "middle",
                  "x": f"={TX}", "y": "=box.h / 2"},
@@ -118,7 +132,8 @@ drawing = {
                      "baseline": "middle", "x": f"={RX} + {LS} * 1.6",
                      "y": f"={Y0} + (index + 0.5) * {LH}"},
                 ]},
-            ],
+              ],
+            }],
         }],
     }],
 }
@@ -148,7 +163,7 @@ manifest = {
     "minAndroidSdk": 24,
     "minAppVersion": "2026.12.3",
     "description": ("A big outdoor temperature readable across the room, with the time, today's "
-                    "high and low, rain chance and wind. The background follows the alarm. No code."),
+                    "low and high, rain chance and wind. The background follows the alarm. No code."),
     "author": "Elder-HVAC-Man",
     "license": "MIT",
     "icon": "icon.png",
@@ -157,7 +172,7 @@ manifest = {
     "dashboard": {"cards": [{
         "key": "outdoors",
         "name": "Outdoors",
-        "description": "Big outdoor temperature with time, high/low, rain and wind; background follows the alarm.",
+        "description": "Big outdoor temperature with time, low/high, rain and wind; background follows the alarm.",
         "icon": "mdi:thermometer",
         "group": "information",
         "template": "cards/outdoors.json",

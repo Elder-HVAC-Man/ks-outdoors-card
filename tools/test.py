@@ -127,6 +127,26 @@ def render(w, h, states=None, fc=FC, **cfg):
     return bg, out
 
 
+# Roboto Medium advance widths, in font sizes.
+ADV = {" ": 0.25, ":": 0.26, "-": 0.37, "%": 0.73, "\u00b0": 0.38, "L": 0.54, "H": 0.71, "N": 0.71,
+       "S": 0.6, "E": 0.56, "W": 0.885, "a": 0.54, "p": 0.56, "m": 0.88, "r": 0.35, "i": 0.25,
+       "n": 0.555, "h": 0.555}
+
+
+def body_width(o):
+    return sum(ADV.get(c, 0.57) for c in o["text"]) * o["size"]
+
+
+def margins(w, ops):
+    """Space left of the temperature, between it and the lines, and right of the lines."""
+    end = next(o for o in ops if o.get("align") == "end")
+    tenth = next(o for o in ops if o.get("align") == "start")
+    left = end["x"] - len(end["text"]) * 0.575 * end["size"]
+    icon = min(o["cx"] - o["size"] / 2 for o in ops if o["type"] == "icon")
+    right = w - max(o["x"] + body_width(o) for o in ops if o["type"] == "text" and "align" not in o)
+    return left, icon - (tenth["x"] + 0.4 * end["size"]), right
+
+
 def fits(w, h, ops):
     ok = True
     for t in ops:
@@ -136,7 +156,7 @@ def fits(w, h, ops):
         # Roboto: digits are 0.575 wide and reach -0.37..+0.35 of the size around
         # the line's middle; body text with descenders reaches about +-0.5.
         adv = {"-": 0.37, ".": 0.285}
-        width = (sum(adv.get(c, 0.575) for c in t["text"]) if big else len(t["text"]) * 0.55) * t["size"]
+        width = (sum(adv.get(c, 0.575) for c in t["text"]) * t["size"] if big else body_width(t))
         left = t["x"] - (width if t.get("align") == "end" else 0)
         reach = 0.37 if big else 0.5
         top, bottom = t["y"] - reach * t["size"], t["y"] + reach * t["size"]
@@ -156,10 +176,13 @@ for w, h, cfg, st in [
     print(f"      {w}x{h} {cfg or ''}{st and ' temp ' + list(st.values())[0] or ''}: "
           f"bg {bg} | " + " | ".join(f"{o['text']}@{o['size']:.0f}" for o in ops if o["type"] == "text"))
     check(fits(w, h, ops), f"text fits {w}x{h} {cfg or ''}")
+    left, gap, right = margins(w, ops)
+    check(abs(left - right) <= w * 0.03 and gap >= max(left, right) - 1,
+          f"centered: {left:.0f} left, {gap:.0f} between, {right:.0f} right")
 
 bg, ops = render(700, 230)
 texts = [o["text"] for o in ops if o["type"] == "text"]
-check(texts == ["67", ".5", "1:09 pm", "H 72°  L 48°", "10% rain", "4 mph SW"], f"default text {texts}")
+check(texts == ["67", ".5", "1:09 pm", "L 48°  H 72°", "10% rain", "4 mph SW"], f"default text {texts}")
 check(bg == "#2e8b57", "disarmed is sea green")
 check(render(700, 230, {"alarm_control_panel.panel": "armed_away"})[0] == "#ff0000", "armed_away is red")
 check(render(700, 230, {"alarm_control_panel.panel": "arming"})[0] == "#ff0000", "arming is red (not disarmed)")

@@ -18,57 +18,64 @@
           {
             "type": "repeat",
             "as": "k",
-            "items": "=[[(num(state(config.temperature)) == null ? '--' : (round(num(state(config.temperature)) * 10) < 0 ? '-' : '') + str(floor(abs(round(num(state(config.temperature)) * 10)) / 10))), (config.show_time ? [['mdi:clock-outline', lower(time(now))], ['cond', (forecast[0].temperature == null ? '--' : 'H ' + round(forecast[0].temperature) + '°' + (forecast[0].templow != null ? '  L ' + round(forecast[0].templow) + '°' : ''))], ['mdi:umbrella-outline', (forecast[0].precipitation_probability == null ? '--' : round(forecast[0].precipitation_probability) + '% rain')], ['mdi:weather-windy', (num(state(config.wind)) == null ? '--' : round(num(state(config.wind))) + ' mph' + ((len((state(config.wind_direction) ?? '')) > 0 && len((state(config.wind_direction) ?? '')) <= 3) ? ' ' + upper((state(config.wind_direction) ?? '')) : ''))]] : [['cond', (forecast[0].temperature == null ? '--' : 'H ' + round(forecast[0].temperature) + '°' + (forecast[0].templow != null ? '  L ' + round(forecast[0].templow) + '°' : ''))], ['mdi:umbrella-outline', (forecast[0].precipitation_probability == null ? '--' : round(forecast[0].precipitation_probability) + '% rain')], ['mdi:weather-windy', (num(state(config.wind)) == null ? '--' : round(num(state(config.wind))) + ' mph' + ((len((state(config.wind_direction) ?? '')) > 0 && len((state(config.wind_direction) ?? '')) <= 3) ? ' ' + upper((state(config.wind_direction) ?? '')) : ''))]]), entity.state, (num(state(config.temperature)) == null ? '' : '.' + str(abs(round(num(state(config.temperature)) * 10)) % 10))]]",
+            "items": "=[[(num(state(config.temperature)) == null ? '--' : (round(num(state(config.temperature)) * 10) < 0 ? '-' : '') + str(floor(abs(round(num(state(config.temperature)) * 10)) / 10))), (config.show_time ? [['mdi:clock-outline', lower(time(now)), 0.53], ['cond', (forecast[0].temperature == null ? '--' : (forecast[0].templow != null ? 'L ' + round(forecast[0].templow) + '°  ' : '') + 'H ' + round(forecast[0].temperature) + '°'), 0.44], ['mdi:umbrella-outline', (forecast[0].precipitation_probability == null ? '--' : round(forecast[0].precipitation_probability) + '% rain'), 0.49], ['mdi:weather-windy', (num(state(config.wind)) == null ? '--' : round(num(state(config.wind))) + ' mph' + ((len((state(config.wind_direction) ?? '')) > 0 && len((state(config.wind_direction) ?? '')) <= 3) ? ' ' + upper((state(config.wind_direction) ?? '')) : '')), 0.57]] : [['cond', (forecast[0].temperature == null ? '--' : (forecast[0].templow != null ? 'L ' + round(forecast[0].templow) + '°  ' : '') + 'H ' + round(forecast[0].temperature) + '°'), 0.44], ['mdi:umbrella-outline', (forecast[0].precipitation_probability == null ? '--' : round(forecast[0].precipitation_probability) + '% rain'), 0.49], ['mdi:weather-windy', (num(state(config.wind)) == null ? '--' : round(num(state(config.wind))) + ' mph' + ((len((state(config.wind_direction) ?? '')) > 0 && len((state(config.wind_direction) ?? '')) <= 3) ? ' ' + upper((state(config.wind_direction) ?? '')) : '')), 0.57]]), entity.state, (num(state(config.temperature)) == null ? '' : '.' + str(abs(round(num(state(config.temperature)) * 10)) % 10))]]",
             "ops": [
               {
                 "type": "repeat",
                 "as": "m",
-                "items": "=[[(box.h * 0.07), (box.w * clamp(num(config.split ?? 50), 30, 70) / 100), clamp(min((box.h - 2 * (box.h * 0.07)) / 0.78, ((box.w * clamp(num(config.split ?? 50), 30, 70) / 100) - 2 * (box.h * 0.07)) / (len(k[0]) * 0.575 + 0.4)), 10, 600), clamp(min((box.h - 2 * (box.h * 0.07)) / (len(k[1]) * 1.45), (box.w - (box.w * clamp(num(config.split ?? 50), 30, 70) / 100) - (box.w * 0.05) - (box.h * 0.07)) / (1.6 + max(len(k[1][0][1]), len(k[1][1][1]), len(k[1][2][1]), len(k[1][3] != null ? k[1][3][1] : '')) * 0.55)), 8, 90), (box.w * clamp(num(config.split ?? 50), 30, 70) / 100) + (box.w * 0.05)]]",
+                "items": "=[[(box.h * 0.07), (box.w * clamp(num(config.split ?? 50), 30, 70) / 100), clamp(min((box.h - 2 * (box.h * 0.07)) / 0.78, ((box.w * clamp(num(config.split ?? 50), 30, 70) / 100) - 2 * (box.h * 0.07)) / (len(k[0]) * 0.575 + 0.4)), 10, 600), clamp(min((box.h - 2 * (box.h * 0.07)) / (len(k[1]) * 1.45), (box.w - (box.w * clamp(num(config.split ?? 50), 30, 70) / 100) - (box.w * 0.05) - (box.h * 0.07)) / (1.6 + max(len(k[1][0][1]), len(k[1][1][1]), len(k[1][2][1]), len(k[1][3] != null ? k[1][3][1] : '')) * 0.55)), 8, 90)]]",
                 "ops": [
                   {
-                    "type": "text",
-                    "text": "=k[0]",
-                    "weight": "semibold",
-                    "fill": "=(state(config.alarm) != null && state(config.alarm) != 'unavailable' && state(config.alarm) != 'unknown') ? '#ffffff' : skin.text",
-                    "size": "=m[2]",
-                    "align": "end",
-                    "baseline": "middle",
-                    "x": "=(m[1] / 2 + ((len(k[0]) * 0.575 + 0.4) / 2 - 0.4) * m[2])",
-                    "y": "=box.h / 2"
-                  },
-                  {
-                    "type": "text",
-                    "text": "=k[3]",
-                    "weight": "semibold",
-                    "fill": "=(state(config.alarm) != null && state(config.alarm) != 'unavailable' && state(config.alarm) != 'unknown') ? '#ffffff' : skin.text",
-                    "size": "=m[2] * 0.46",
-                    "align": "start",
-                    "baseline": "middle",
-                    "x": "=(m[1] / 2 + ((len(k[0]) * 0.575 + 0.4) / 2 - 0.4) * m[2])",
-                    "y": "=box.h / 2 + m[2] * 0.1844"
-                  },
-                  {
                     "type": "repeat",
-                    "as": "ln",
-                    "items": "=k[1]",
+                    "as": "c",
+                    "items": "=[[(box.w - (len(k[0]) * 0.575 + 0.4) * m[2] - (1.6 + max(len(k[1][0][1]) * k[1][0][2], len(k[1][1][1]) * k[1][1][2], len(k[1][2][1]) * k[1][2][2], k[1][3] != null ? len(k[1][3][1]) * k[1][3][2] : 0)) * m[3]) * 0.3 + ((len(k[0]) * 0.575 + 0.4) - 0.4) * m[2], (box.w - (len(k[0]) * 0.575 + 0.4) * m[2] - (1.6 + max(len(k[1][0][1]) * k[1][0][2], len(k[1][1][1]) * k[1][1][2], len(k[1][2][1]) * k[1][2][2], k[1][3] != null ? len(k[1][3][1]) * k[1][3][2] : 0)) * m[3]) * 0.7 + (len(k[0]) * 0.575 + 0.4) * m[2]]]",
                     "ops": [
                       {
-                        "type": "icon",
-                        "icon": "=ln[0] == 'cond' ? (k[2] == 'sunny' ? 'mdi:weather-sunny' : (k[2] == 'clear-night' ? 'mdi:weather-night' : (k[2] == 'partlycloudy' ? 'mdi:weather-partly-cloudy' : (k[2] == 'cloudy' ? 'mdi:weather-cloudy' : (k[2] == 'rainy' ? 'mdi:weather-rainy' : (k[2] == 'pouring' ? 'mdi:weather-pouring' : (k[2] == 'lightning' ? 'mdi:weather-lightning' : (k[2] == 'lightning-rainy' ? 'mdi:weather-lightning-rainy' : (k[2] == 'snowy' ? 'mdi:weather-snowy' : (k[2] == 'snowy-rainy' ? 'mdi:weather-snowy-rainy' : (k[2] == 'hail' ? 'mdi:weather-hail' : (k[2] == 'fog' ? 'mdi:weather-fog' : (k[2] == 'windy' ? 'mdi:weather-windy' : 'mdi:thermometer'))))))))))))) : ln[0]",
+                        "type": "text",
+                        "text": "=k[0]",
+                        "weight": "semibold",
                         "fill": "=(state(config.alarm) != null && state(config.alarm) != 'unavailable' && state(config.alarm) != 'unknown') ? '#ffffff' : skin.text",
-                        "size": "=m[3] * 1.15",
-                        "cx": "=m[4] + m[3] * 0.6",
-                        "cy": "=((box.h - len(k[1]) * (m[3] * 1.45)) / 2) + (index + 0.5) * (m[3] * 1.45)"
+                        "size": "=m[2]",
+                        "align": "end",
+                        "baseline": "middle",
+                        "x": "=c[0]",
+                        "y": "=box.h / 2"
                       },
                       {
                         "type": "text",
-                        "text": "=ln[1]",
+                        "text": "=k[3]",
+                        "weight": "semibold",
                         "fill": "=(state(config.alarm) != null && state(config.alarm) != 'unavailable' && state(config.alarm) != 'unknown') ? '#ffffff' : skin.text",
-                        "size": "=m[3]",
-                        "weight": "=index == 0 && config.show_time ? 'semibold' : 'medium'",
+                        "size": "=m[2] * 0.46",
+                        "align": "start",
                         "baseline": "middle",
-                        "x": "=m[4] + m[3] * 1.6",
-                        "y": "=((box.h - len(k[1]) * (m[3] * 1.45)) / 2) + (index + 0.5) * (m[3] * 1.45)"
+                        "x": "=c[0]",
+                        "y": "=box.h / 2 + m[2] * 0.1844"
+                      },
+                      {
+                        "type": "repeat",
+                        "as": "ln",
+                        "items": "=k[1]",
+                        "ops": [
+                          {
+                            "type": "icon",
+                            "icon": "=ln[0] == 'cond' ? (k[2] == 'sunny' ? 'mdi:weather-sunny' : (k[2] == 'clear-night' ? 'mdi:weather-night' : (k[2] == 'partlycloudy' ? 'mdi:weather-partly-cloudy' : (k[2] == 'cloudy' ? 'mdi:weather-cloudy' : (k[2] == 'rainy' ? 'mdi:weather-rainy' : (k[2] == 'pouring' ? 'mdi:weather-pouring' : (k[2] == 'lightning' ? 'mdi:weather-lightning' : (k[2] == 'lightning-rainy' ? 'mdi:weather-lightning-rainy' : (k[2] == 'snowy' ? 'mdi:weather-snowy' : (k[2] == 'snowy-rainy' ? 'mdi:weather-snowy-rainy' : (k[2] == 'hail' ? 'mdi:weather-hail' : (k[2] == 'fog' ? 'mdi:weather-fog' : (k[2] == 'windy' ? 'mdi:weather-windy' : 'mdi:thermometer'))))))))))))) : ln[0]",
+                            "fill": "=(state(config.alarm) != null && state(config.alarm) != 'unavailable' && state(config.alarm) != 'unknown') ? '#ffffff' : skin.text",
+                            "size": "=m[3] * 1.15",
+                            "cx": "=c[1] + m[3] * 0.6",
+                            "cy": "=((box.h - len(k[1]) * (m[3] * 1.45)) / 2) + (index + 0.5) * (m[3] * 1.45)"
+                          },
+                          {
+                            "type": "text",
+                            "text": "=ln[1]",
+                            "fill": "=(state(config.alarm) != null && state(config.alarm) != 'unavailable' && state(config.alarm) != 'unknown') ? '#ffffff' : skin.text",
+                            "size": "=m[3]",
+                            "weight": "=index == 0 && config.show_time ? 'semibold' : 'medium'",
+                            "baseline": "middle",
+                            "x": "=c[1] + m[3] * 1.6",
+                            "y": "=((box.h - len(k[1]) * (m[3] * 1.45)) / 2) + (index + 0.5) * (m[3] * 1.45)"
+                          }
+                        ]
                       }
                     ]
                   }
