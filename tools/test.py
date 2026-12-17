@@ -182,7 +182,7 @@ for w, h, cfg, st in [
 
 bg, ops = render(700, 230)
 texts = [o["text"] for o in ops if o["type"] == "text"]
-check(texts == ["67", ".5", "1:09 pm", "L 48°  H 72°", "10% rain", "4 mph SW"], f"default text {texts}")
+check(texts == ["67", ".5", "F", "1:09 pm", "L 48°  H 72°", "10% rain", "4 mph SW"], f"default text {texts}")
 check(bg == "#2e8b57", "disarmed is sea green")
 check(render(700, 230, {"alarm_control_panel.panel": "armed_away"})[0] == "#ff0000", "armed_away is red")
 check(render(700, 230, {"alarm_control_panel.panel": "arming"})[0] == "#ff0000", "arming is red (not disarmed)")
@@ -191,12 +191,15 @@ check(render(700, 230, {"alarm_control_panel.panel": "armed_home"}, armed_color=
 missing = [o["text"] for o in render(700, 230, {"sensor.elder_hvac_man_sensors_temperature": "unavailable",
                                                  "sensor.elder_hvac_man_sensors_wind_speed": None}, fc=[])[1]
            if o["type"] == "text"]
-check(missing == ["--", "", "1:09 pm", "--", "--", "--"], f"unavailable sensors show -- {missing}")
+check(missing == ["--", "", "", "1:09 pm", "--", "--", "--"], f"unavailable sensors show -- {missing}")
 for raw, want in [("67.96", "68.0"), ("55.22", "55.2"), ("70", "70.0"), ("9.95", "10.0"),
                   ("-0.4", "-0.4"), ("-4.26", "-4.3"), ("0", "0.0"), ("104.9", "104.9")]:
     got = "".join(o["text"] for o in render(700, 230, {"sensor.elder_hvac_man_sensors_temperature": raw})[1]
-                  if o["type"] == "text" and "align" in o)
+                  if o["type"] == "text" and "align" in o and o["text"] != "F")
     check(got == want, f"{raw} shows {got}")
+tenth, unit = [o for o in ops if o["type"] == "text" and o.get("align") == "start"]
+check(unit["size"] < tenth["size"] and unit["y"] + 0.35 * unit["size"] < tenth["y"] - 0.37 * tenth["size"]
+      and tenth["x"] < unit["x"] < tenth["x"] + 0.4 * tenth["size"] / 0.46, "small F sits above the tenths")
 icons = [o["icon"] for o in ops if o["type"] == "icon"]
 check(icons[1] == "mdi:weather-sunny", f"condition icon {icons}")
 

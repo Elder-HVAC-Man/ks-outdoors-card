@@ -53,6 +53,17 @@
                         "y": "=box.h / 2 + m[2] * 0.1844"
                       },
                       {
+                        "type": "text",
+                        "text": "=k[3] == '' ? '' : 'F'",
+                        "weight": "semibold",
+                        "fill": "=(state(config.alarm) != null && state(config.alarm) != 'unavailable' && state(config.alarm) != 'unknown') ? '#ffffff' : skin.text",
+                        "size": "=m[2] * 0.28",
+                        "align": "start",
+                        "baseline": "middle",
+                        "x": "=c[0] + m[2] * 0.185",
+                        "y": "=box.h / 2 - m[2] * 0.2664"
+                      },
+                      {
                         "type": "repeat",
                         "as": "ln",
                         "items": "=k[1]",
