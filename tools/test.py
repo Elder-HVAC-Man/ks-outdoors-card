@@ -199,7 +199,8 @@ for raw, want in [("67.96", "68.0"), ("55.22", "55.2"), ("70", "70.0"), ("9.95",
     check(got == want, f"{raw} shows {got}")
 tenth, unit = [o for o in ops if o["type"] == "text" and o.get("align") == "start"]
 check(unit["size"] < tenth["size"] and unit["y"] + 0.35 * unit["size"] < tenth["y"] - 0.37 * tenth["size"]
-      and tenth["x"] < unit["x"] < tenth["x"] + 0.4 * tenth["size"] / 0.46, "small F sits above the tenths")
+      and tenth["x"] < unit["x"] + 0.28 * unit["size"] < tenth["x"] + 0.285 * tenth["size"],
+      "small F sits above the decimal point")
 icons = [o["icon"] for o in ops if o["type"] == "icon"]
 check(icons[1] == "mdi:weather-sunny", f"condition icon {icons}")
 

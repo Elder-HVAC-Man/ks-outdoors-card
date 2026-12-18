@@ -20,7 +20,7 @@ import pathlib
 import sys
 
 OUT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".")
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 # ── Values read from Home Assistant ───────────────────────────────────
 TEMP_N = "num(state(config.temperature))"
@@ -76,7 +76,7 @@ LINES = (f"(config.show_time ? [{LINE_TIME}, {LINE_HILO}, {LINE_RAIN}, {LINE_WIN
 # The tenths are small, on the big digits' baseline, with no degree sign: ".5" is
 # 0.855 of its own size wide, so at 0.46 it takes 0.4 of the big size. A text's
 # middle is 0.3415 of its size above its baseline.
-# A small "F" (UNIT, of the big size) sits over the tenths digit, its top level
+# A small "F" (UNIT, of the big size) sits over the decimal point, its top level
 # with the big digits' top (digits reach 0.37 of their size above their middle).
 #   k = [whole degrees, lines, weather condition, tenths]
 #   m = [pad, left width, temperature size, line size]
@@ -89,8 +89,8 @@ GAP = "(box.w * 0.05)"  # kept free when sizing the lines
 LEFT_W = f"(box.w * clamp(num(config.split ?? 50), 30, 70) / 100)"
 TENTH_W, TENTH, MID = 0.4, 0.46, 0.3415
 UNIT = 0.28
-# Centered over the tenths digit: past the point (0.285) plus half a digit, less half an F (0.56).
-UNIT_X = round(TENTH * (0.285 + 0.575 / 2) - UNIT * 0.56 / 2, 4)
+# Centered over the decimal point: half the point's advance (0.285), less half an F (0.56).
+UNIT_X = round(TENTH * 0.285 / 2 - UNIT * 0.56 / 2, 4)
 UNIT_Y = round(0.37 * (1 - UNIT), 4)
 T_W = f"(len(k[0]) * 0.575 + {TENTH_W})"
 MAXC = ("max(len(k[1][0][1]), len(k[1][1][1]), len(k[1][2][1]), "
